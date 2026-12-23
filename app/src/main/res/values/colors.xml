@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_violet">#6C5CE7</color>
+    <color name="brand_violet_light">#8B7CF6</color>
+    <color name="brand_amber">#FFB84D</color>
+    <color name="splash_background">#F7F8FC</color>
+</resources>

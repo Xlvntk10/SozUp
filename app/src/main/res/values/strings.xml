@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">SozUp</string>
+    <string name="reminder_channel_name">Напоминания о повторении</string>
+    <string name="reminder_channel_description">Сообщает, когда подходит срок карточек</string>
+    <string name="reminder_title">Пора повторить слова!</string>
+    <plurals name="reminder_text">
+        <item quantity="one">Сегодня вас ждёт %d карточка</item>
+        <item quantity="few">Сегодня вас ждут %d карточки</item>
+        <item quantity="many">Сегодня вас ждут %d карточек</item>
+        <item quantity="other">Сегодня вас ждут %d карточки</item>
+    </plurals>
+</resources>
