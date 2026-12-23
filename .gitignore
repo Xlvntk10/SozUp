@@ -1,0 +1,26 @@
+# Сборка
+.gradle/
+build/
+app/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Локальные настройки и секреты
+local.properties
+*.jks
+*.keystore
+keystore.properties
+.env
+
+# IDE и ОС
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Готовые пакеты публикуются в GitHub Releases, а не в истории
+*.apk
+*.aab
+*.hprof
