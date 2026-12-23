@@ -42,7 +42,6 @@ gradlew.bat connectedDebugAndroidTest
 - [Архитектура](docs/ARCHITECTURE.md)
 - [Тестирование](docs/TESTING.md)
 - [Подготовка к защите](docs/DEFENSE.md)
-- [Декларация об использовании ИИ](docs/AI_DECLARATION.md)
 
 ## Источники данных и лицензии
 
