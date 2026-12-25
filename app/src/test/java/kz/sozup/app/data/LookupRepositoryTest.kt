@@ -1,7 +1,14 @@
 package kz.sozup.app.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import kz.sozup.app.data.mapper.LookupCacheMapper
+import kz.sozup.app.data.remote.safeApiCall
 import kz.sozup.app.data.remote.EmptyBodyInterceptor
 import kz.sozup.app.data.remote.api.DictionaryApi
 import kz.sozup.app.data.remote.api.TranslationApi
@@ -20,6 +27,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -153,6 +161,83 @@ class LookupRepositoryTest {
         assertEquals(DataResult.Failure(AppError.RATE_LIMITED), lookup())
         bothFail { json("{}", 500) }
         assertEquals(DataResult.Failure(AppError.SERVER), lookup())
+    }
+
+    @Test
+    fun `dictionary timeout preserves translations for HTTP 408 and 504`() {
+        for (code in listOf(408, 504)) {
+            dictionaryResponse = json("{}", code)
+            val result = lookup("word$code") as DataResult.Success
+            assertEquals(AppError.TIMEOUT, result.data.dictionaryError)
+            assertEquals("яблоко", result.data.translations.first())
+            assertNull(result.data.translationError)
+        }
+    }
+
+    @Test
+    fun `translation server failure preserves definitions for HTTP 502 and 503`() {
+        for (code in listOf(502, 503)) {
+            translationResponse = json("{}", code)
+            val result = lookup("word$code") as DataResult.Success
+            assertEquals(AppError.SERVER, result.data.translationError)
+            assertEquals("A round fruit.", result.data.meanings.first().definition)
+            assertNull(result.data.dictionaryError)
+        }
+    }
+
+    @Test
+    fun `safeApiCall propagates the original cancellation`() {
+        val cancellation = CancellationException("lookup cancelled")
+        val thrown = runCatching {
+            runBlocking { safeApiCall<Unit> { throw cancellation } }
+        }.exceptionOrNull()
+        assertSame(cancellation, thrown)
+    }
+
+    @Test
+    fun `cancelling lookup stops both pending calls before caching`() = runBlocking {
+        val dictionaryStarted = CompletableDeferred<Unit>()
+        val translationStarted = CompletableDeferred<Unit>()
+        val pendingRepository = LookupRepositoryImpl(
+            object : DictionaryApi {
+                override suspend fun getEntries(word: String): Nothing {
+                    dictionaryStarted.complete(Unit)
+                    awaitCancellation()
+                }
+            },
+            object : TranslationApi {
+                override suspend fun translate(text: String, languagePair: String): Nothing {
+                    translationStarted.complete(Unit)
+                    awaitCancellation()
+                }
+            },
+            cacheDao,
+            LookupCacheMapper(NetworkModule.provideJson()),
+            FakeClock(),
+        )
+        val search = launch { pendingRepository.lookup("apple") }
+        withTimeout(5_000) {
+            dictionaryStarted.await()
+            translationStarted.await()
+            search.cancelAndJoin()
+        }
+        assertTrue(search.isCancelled)
+        assertNull(cacheDao.get("apple"))
+    }
+
+    @Test
+    fun `partial cached translation keeps the current dictionary error`() {
+        dictionaryResponse = json("{}", 503)
+        success()
+        dictionaryResponse = json("{}", 504)
+        translationResponse = json("{}", 502)
+
+        val result = success()
+
+        assertTrue(result.isFromCache)
+        assertEquals("яблоко", result.translations.first())
+        assertEquals(AppError.TIMEOUT, result.dictionaryError)
+        assertNull(result.translationError)
     }
 
     @Test

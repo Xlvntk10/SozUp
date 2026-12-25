@@ -47,7 +47,10 @@ class LookupRepositoryImpl @Inject constructor(
 
         if (dictionary is DataResult.Failure && translation is DataResult.Failure) {
             return if (cached?.hasData == true) {
-                DataResult.Success(cached)
+                DataResult.Success(cached.copy(
+                    dictionaryError = dictionary.error.takeIf { cached.meanings.isEmpty() },
+                    translationError = translation.error.takeIf { cached.translations.isEmpty() },
+                ))
             } else {
                 DataResult.Failure(mainError(dictionary.error, translation.error))
             }
